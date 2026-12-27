@@ -41,11 +41,10 @@ input,button{font:inherit;color:inherit}
 <style>
 header{background:var(--track);color:#fff;padding-block:max(22px,calc(1.5*env(safe-area-inset-top,0px))) 14px}
 h1{font-size:clamp(25px,7.9vw,34px);white-space:nowrap;font-weight:700}
-#lane{display:flex;height:76px;margin-top:12px;border-block:3px solid #fff;background:repeating-linear-gradient(180deg,transparent 0 22px,#ffffff66 22px 24px)}
-#lane div{flex:0 0 auto;display:grid;place-items:center;overflow:hidden;border-right:3px solid #fff;font:600 22px/1.1 "Barlow Condensed",sans-serif;text-align:center}
-#lane div:first-child{border-left:3px solid #fff}
-#lane .run{background:var(--deep)}
-#lane .rest{border-right-width:1px;background:#ffffff40}
+#lane{height:92px;margin-top:12px}
+#lane svg{display:block;width:100%;height:100%;overflow:visible}
+#lane text{fill:#fff;text-anchor:middle;font:600 21px "Barlow Condensed",sans-serif}
+#lane .s{font-size:17px}
 .total{position:sticky;top:calc(1.3*env(safe-area-inset-top,0px));z-index:2;background:var(--track);color:#fff;padding-block:6px 12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:0 16px}
 .total p{font-weight:500}
 .big{font-size:clamp(56px,17vw,88px);font-weight:700;line-height:.95;white-space:nowrap}
@@ -53,7 +52,7 @@ h1{font-size:clamp(25px,7.9vw,34px);white-space:nowrap;font-weight:700}
 </style>
 <header>
   <h1>Intervaller møllekalibrering</h1>
-  <div id="lane" role="img" aria-label="Økta tegnet i målestokk etter distanse"></div>
+  <div id="lane" role="img" aria-label="Økta som bølge: høye topper er drag, lave partier er oppvarming, pauser og nedvarming"></div>
 </header>
 <div class="total" aria-live="polite">
   <p>Kalibrer Garmin til<br><span id="exact"></span></p>
@@ -260,6 +259,35 @@ function summary(r) {
   return [main, e.join(', ')].filter(Boolean).join('. ');
 }
 
+// Bølgen øverst: bredden er tid, høyden er fart. Bare en skisse, tallene regnes aldri herfra.
+function wave(r) {
+  const W = $('lane').clientWidth, H = 92, top = 4;
+  if (!r.total || !r.runs[0] || !W) { $('lane').innerHTML = ''; return; }
+  const vs = r.reps.map((_, i) => num(speed(speedAt(st.v, i)))), hi = Math.max(...vs), lo = Math.min(10, Math.min(...vs) * .7);
+  const pv = st.p.v ? num(speed(st.p.v)) : 0, ps = secs(st.p.m, st.p.s) || 0;
+  const EASY = .3, low = pv ? Math.min(.38, .1 + .28 * pv / (lo || 1)) : .07; // står du av, går dalen nesten til bunns
+  const easyTime = u => num(u) * .36; // opp- og nedvarming har ikke tid, så bredden antar 10 km/t
+  const seg = [];
+  if (r.w[0]) seg.push([easyTime(r.w), EASY, 'Opp']);
+  vs.forEach((v, i) => {
+    seg.push([secs(st.m, st.s), Math.max(.45, EASY + (1 - EASY) * (v - lo) / (hi - lo)), i + 1]);
+    if (ps && i < r.n - 1) seg.push([ps, low, '']);
+  });
+  if (r.c[0]) seg.push([easyTime(r.c), EASY, 'Ned']);
+  const all = seg.reduce((s, x) => s + x[0], 0), wide = seg.map(x => Math.max(9, x[0] / all * W)), fit = W / wide.reduce((s, x) => s + x, 0);
+  const y = h => H - h * (H - top), f = x => x.toFixed(1);
+  let x = 0, was = 0, from = 0, line = `M0 ${H}`, text = '';
+  seg.forEach(([, h, t], i) => { // myk overgang fra forrige høyde til neste
+    const w = wide[i] * fit, d = Math.min(9, w / 2, from / 2 || 9), a = i ? x - d : 0, b = i ? x + d : Math.min(14, w / 2), m = (a + b) / 2;
+    line += `L${f(a)} ${f(y(was))}C${f(m)} ${f(y(was))} ${f(m)} ${f(y(h))} ${f(b)} ${f(y(h))}`;
+    if (typeof t === 'number' ? w >= 15 : t && w >= 30) text += `<text x="${f(x + w / 2)}" y="${f(typeof t === 'number' ? y(h) + 25 : y(h) - 9)}"${typeof t === 'number' ? '' : ' class="s"'}>${t}</text>`;
+    x += w; was = h; from = w;
+  });
+  const e = Math.min(14, from / 2);
+  line += `L${f(W - e)} ${f(y(was))}C${f(W - e / 2)} ${f(y(was))} ${f(W - e / 2)} ${H} ${f(W)} ${H}`;
+  $('lane').innerHTML = `<svg viewBox="0 0 ${W} ${H}"><path d="${line}Z" fill="var(--deep)"/><path d="${line}" fill="none" stroke="#fff" stroke-width="${Math.max(1, Math.min(3, Math.min(...wide) * fit / 3)).toFixed(1)}" stroke-linejoin="round"/>${text}</svg>`;
+}
+
 function draw() {
   const r = compute(st);
   if (r.n !== null) rows(r.n);
@@ -283,14 +311,7 @@ function draw() {
   $('txt').textContent = s || 'Teksten kommer når feltene over er riktig utfylt.';
   $('copy').disabled = !s;
 
-  const parts = [];
-  if (r.total && r.total[0]) {
-    if (r.w[0]) parts.push(['', r.w, 'Opp']);
-    r.reps.forEach((u, i) => { if (u[0]) parts.push(['run', u, i + 1]); if (r.rest[0] && i < r.n - 1) parts.push(['rest', r.rest, '']); });
-    if (r.c[0]) parts.push(['', r.c, 'Ned']);
-  }
-  const wide = $('lane').clientWidth, thin = parts.length > 24 ? ';border-right-width:1px' : '';
-  $('lane').innerHTML = parts.map(([c, u, t]) => { const f = num(u) / num(r.total); return `<div class="${c}" style="width:${f * 100}%${thin}">${f * wide > (typeof t === 'number' ? 22 : 40) ? t : ''}</div>`; }).join('');
+  wave(r);
 }
 function changed() { draw(); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }
 
