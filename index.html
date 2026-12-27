@@ -68,12 +68,18 @@ section{padding-block:18px;border-bottom:1px solid var(--line)}
 .sw::after{content:"";position:absolute;inset:3px auto 3px 3px;width:22px;border-radius:50%;background:var(--soft);transition:transform .15s}
 .sw:checked{background:var(--track);border-color:var(--track)}
 .sw:checked::after{background:#fff;transform:translateX(24px)}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding-block:12px 14px}
-.on{display:flex;align-items:center;gap:8px}
-.on .sw{margin:0}
-.on .sw::before{content:"";position:absolute;inset:-9px -4px}
-.on input[type=text]{flex:1;width:0;max-width:120px}
-.on .sw:not(:checked)+input{opacity:.45}
+.easy{padding-block:12px 14px}
+.easy .seg label{flex:1;text-align:center}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;padding-top:10px}
+.e{display:grid;grid-template-columns:80px minmax(0,1fr);gap:8px;align-items:start}
+.e input[type=text]{width:100%;max-width:120px}
+.e .sw{margin:7px 0}
+.e .sw::before{content:"";position:absolute;inset:-9px -4px}
+.e:has(.sw:not(:checked)) input[type=text]{opacity:.45}
+.two .t,.two.time .d{display:none}
+.two.time{grid-template-columns:minmax(0,1fr)}
+.two.time .t{display:grid}
+.two.time .e{grid-template-columns:80px repeat(2,minmax(0,62px)) minmax(0,88px)}
 .row{display:flex;flex-wrap:wrap;gap:10px 8px;align-items:end;padding-top:8px}
 .f{display:grid;gap:4px;font-size:15px;color:var(--soft)}
 input[type=text]{width:62px;height:46px;padding:0 4px;font-size:18px;font-weight:600;text-align:center;color:var(--ink);border:1px solid var(--soft);border-radius:6px;background:var(--field)}
@@ -104,9 +110,27 @@ li .r span{display:block;font-weight:400;font-size:14px;color:var(--soft)}
 main>.hint{padding-top:18px}
 </style>
 <main>
-  <section class="two">
-    <div class="f"><label for="w-d">Oppvarming, km</label><div class="on"><input class="sw" type="checkbox" role="switch" id="w-on" aria-label="Oppvarming av eller på"><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" id="w-d" data-k="w.d"></div></div>
-    <div class="f"><label for="c-d">Nedvarming, km</label><div class="on"><input class="sw" type="checkbox" role="switch" id="c-on" aria-label="Nedvarming av eller på"><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" id="c-d" data-k="c.d"></div></div>
+  <section class="easy">
+    <div class="seg" role="radiogroup" aria-label="Opp- og nedvarming oppgis som">
+      <label><input type="radio" name="mode" id="mode-d" value="d">Distanse</label>
+      <label><input type="radio" name="mode" id="mode-t" value="t">Tid og tempo</label>
+    </div>
+    <div class="two" id="two">
+      <div class="e">
+        <div class="f"><label for="w-on">Oppvarming</label><input class="sw" type="checkbox" role="switch" id="w-on"></div>
+        <label class="f d">Km<input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" id="w-d" data-k="w.d"></label>
+        <label class="f t">Min<input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" id="w-m" data-k="w.m"></label>
+        <label class="f t">Sek<input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" id="w-s" data-k="w.s"></label>
+        <label class="f t"><span class="uv"></span><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" id="w-v" data-k="w.v"></label>
+      </div>
+      <div class="e">
+        <div class="f"><label for="c-on">Nedvarming</label><input class="sw" type="checkbox" role="switch" id="c-on"></div>
+        <label class="f d">Km<input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" id="c-d" data-k="c.d"></label>
+        <label class="f t">Min<input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" id="c-m" data-k="c.m"></label>
+        <label class="f t">Sek<input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" id="c-s" data-k="c.s"></label>
+        <label class="f t"><span class="uv"></span><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" id="c-v" data-k="c.v"></label>
+      </div>
+    </div>
   </section>
 
   <section>
@@ -190,10 +214,10 @@ const dist = (v, t) => v === null || t === null ? null : fr(v[0] * BigInt(t) * 1
 const MAXN = 60;
 // Tom fart på et drag betyr «som draget før».
 function speedAt(v, i) { while (i > 0 && !v[i]) i--; return v[i]; }
-const easy = o => { if (!o.on) return fr(0); const m = metres(o.d); return m === null ? null : fr(m); };
+const easy = (o, mode) => { if (!o.on) return fr(0); if (mode === 't') return dist(speed(o.v), secs(o.m, o.s)); const m = metres(o.d); return m === null ? null : fr(m); };
 const sum = a => a.includes(null) ? null : a.reduce(add, fr(0));
 function compute(st) {
-  const n = toInt(st.n, 0, 1, MAXN), t = secs(st.m, st.s), w = easy(st.w), c = easy(st.c);
+  const n = toInt(st.n, 0, 1, MAXN), t = secs(st.m, st.s), w = easy(st.w, st.mode), c = easy(st.c, st.mode);
   const reps = n === null ? [] : Array.from({ length: n }, (_, i) => dist(speed(speedAt(st.v, i)), t));
   const rest = st.p.v ? dist(speed(st.p.v), secs(st.p.m, st.p.s)) : fr(0); // én pause, teller bare med fart
   const runs = n === null ? null : sum(reps);
@@ -208,7 +232,7 @@ function compute(st) {
 <script>
 {
 const $ = id => document.getElementById(id), KEY = 'molledistanse-3';
-const base = () => ({ unit: 'p', w: { on: true, d: '2,00' }, c: { on: true, d: '1,00' }, n: '5', m: '4', s: '0', v: ['p4:00'], p: { m: '1', s: '0', v: '' } });
+const base = () => ({ unit: 'p', mode: 'd', w: { on: true, d: '2,00', m: '12', s: '0', v: 'p6:00' }, c: { on: true, d: '1,00', m: '6', s: '0', v: 'p6:00' }, n: '5', m: '4', s: '0', v: ['p4:00'], p: { m: '1', s: '0', v: '' } });
 let st = base(), shown = -1;
 
 const cent = c => `${Math.floor(c / 100)},${String(c % 100).padStart(2, '0')}`;
@@ -226,13 +250,14 @@ function shownSpeed(s) { // teksten i feltet, i valgt enhet
 
 const get = k => k.split('.').reduce((o, p) => o?.[p], st);
 const set = (k, v) => { const p = k.split('.'), l = p.pop(); p.reduce((o, q) => o[q], st)[l] = v; };
-const isRep = k => k.startsWith('v.'), isSpeed = k => isRep(k) || k === 'p.v';
-const text = k => isRep(k) ? shownSpeed(speedAt(st.v, Number(k.slice(2)))) : k === 'p.v' ? shownSpeed(st.p.v) : get(k);
+const isRep = k => k.startsWith('v.'), isSpeed = k => isRep(k) || /^[pwc]\.v$/.test(k);
+const text = k => isRep(k) ? shownSpeed(speedAt(st.v, Number(k.slice(2)))) : isSpeed(k) ? shownSpeed(get(k)) : get(k);
 function valid(k) {
   if (isRep(k)) return speed(speedAt(st.v, Number(k.slice(2))) || '') !== null;
   if (k === 'p.v') return !st.p.v || speed(st.p.v) !== null;
   const v = get(k), l = k.split('.').pop();
-  if (l === 'd' && !st[k[0]].on) return true;
+  if (/^[wc]\./.test(k) && !st[k[0]].on) return true;
+  if (l === 'v') return speed(v) !== null;
   return (l === 'd' ? metres(v) : l === 'n' ? toInt(v, 0, 1, MAXN) : toInt(v || '0', 0, 0, l === 'm' ? 300 : 999)) !== null;
 }
 
@@ -255,7 +280,7 @@ function summary(r) {
   const how = !pv[0] ? 'pause' : num(pv) < 7 ? 'gåpause' : 'joggepause';
   const main = (r.n > 1 ? `${r.n} x ` : '') + span(secs(st.m, st.s))
     + (new Set(sp).size === 1 ? ` @ ${sp[0]}${end}` : ` (${sp.join('-')}${end})`) + (r.n > 1 && ps ? `, ${span(ps)} ${how}` : '');
-  const e = [['w', 'oppvarming'], ['c', 'nedjogg']].filter(([k]) => r[k][0]).map(([k, t]) => `${(metres(st[k].d) / 1000).toLocaleString('nb-NO', { maximumFractionDigits: 3 })} km ${t}`);
+  const e = [['w', 'oppvarming'], ['c', 'nedjogg']].filter(([k]) => r[k][0]).map(([k, t]) => `${st.mode === 't' ? span(secs(st[k].m, st[k].s)) : (metres(st[k].d) / 1000).toLocaleString('nb-NO', { maximumFractionDigits: 3 }) + ' km'} ${t}`);
   return [main, e.join(', ')].filter(Boolean).join('. ');
 }
 
@@ -265,15 +290,15 @@ function wave(r) {
   if (!r.total || !r.runs[0] || !W) { $('lane').innerHTML = ''; return; }
   const vs = r.reps.map((_, i) => num(speed(speedAt(st.v, i)))), hi = Math.max(...vs), lo = Math.min(10, Math.min(...vs) * .7);
   const pv = st.p.v ? num(speed(st.p.v)) : 0, ps = secs(st.p.m, st.p.s) || 0;
-  const EASY = .3, low = pv ? Math.min(.38, .1 + .28 * pv / (lo || 1)) : .07; // står du av, går dalen nesten til bunns
-  const easyTime = u => num(u) * .36; // opp- og nedvarming har ikke tid, så bredden antar 10 km/t
+  const EASY = .3, slow = o => st.mode === 't' ? Math.min(.42, Math.max(.15, .1 + .2 * num(speed(o.v)) / lo)) : EASY, low = pv ? Math.min(.38, .1 + .28 * pv / (lo || 1)) : .07; // står du av, går dalen nesten til bunns
+  const easyTime = (u, o) => st.mode === 't' ? secs(o.m, o.s) : num(u) * .36; // uten tid antar bredden 10 km/t
   const seg = [];
-  if (r.w[0]) seg.push([easyTime(r.w), EASY, 'Opp']);
+  if (r.w[0]) seg.push([easyTime(r.w, st.w), slow(st.w), 'Opp']);
   vs.forEach((v, i) => {
     seg.push([secs(st.m, st.s), Math.max(.45, EASY + (1 - EASY) * (v - lo) / (hi - lo)), i + 1]);
     if (ps && i < r.n - 1) seg.push([ps, low, '']);
   });
-  if (r.c[0]) seg.push([easyTime(r.c), EASY, 'Ned']);
+  if (r.c[0]) seg.push([easyTime(r.c, st.c), slow(st.c), 'Ned']);
   const all = seg.reduce((s, x) => s + x[0], 0), wide = seg.map(x => Math.max(9, x[0] / all * W)), fit = W / wide.reduce((s, x) => s + x, 0);
   const y = h => H - h * (H - top), f = x => x.toFixed(1);
   let x = 0, was = 0, from = 0, line = `M0 ${H}`, text = '';
@@ -288,11 +313,25 @@ function wave(r) {
   $('lane').innerHTML = `<svg viewBox="0 0 ${W} ${H}"><path d="${line}Z" fill="var(--deep)"/><path d="${line}" fill="none" stroke="#fff" stroke-width="${Math.max(1, Math.min(3, Math.min(...wide) * fit / 3)).toFixed(1)}" stroke-linejoin="round"/>${text}</svg>`;
 }
 
+// Bytter mellom distanse og tid/tempo uten at totalen hopper. Tempoet beholdes, resten regnes om.
+function swap(mode) {
+  for (const o of [st.w, st.c]) {
+    const v = speed(o.v), d = metres(o.d), t = secs(o.m, o.s), need = v && v[0] && d !== null ? round(fr(BigInt(d) * 36n * v[1], v[0] * 10n)) : null;
+    if (mode === 't' && need !== null) { o.m = String(Math.floor(need / 60)); o.s = String(need % 60); }
+    if (mode === 'd' && v && t !== null && t !== need) { // uendret tid beholder distansen nøyaktig slik den ble skrevet
+      const m = String(round(dist(v, t))).padStart(4, '0'), e = m.slice(-3).replace(/0$/, '');
+      o.d = `${m.slice(0, -3)},${e}`;
+    }
+  }
+  st.mode = mode;
+}
 function draw() {
   const r = compute(st);
   if (r.n !== null) rows(r.n);
   fill();
-  $('u-' + st.unit).checked = true;
+  $('u-' + st.unit).checked = $('mode-' + st.mode).checked = true;
+  $('two').classList.toggle('time', st.mode === 't');
+  document.querySelectorAll('.uv').forEach(e => { e.textContent = st.unit === 'k' ? 'Km/t' : 'Min/km'; });
   for (const k of ['w', 'c']) { $(k + '-on').checked = st[k].on; }
   $('p-unit').textContent = st.unit === 'k' ? 'Fart, km/t' : 'Tempo, min/km';
   r.reps.forEach((u, i) => {
@@ -347,7 +386,8 @@ document.addEventListener('input', e => {
     }
   }
   if (k) set(k, isSpeed(k) && st.unit === 'p' && t.value.trim() ? 'p' + t.value : t.value.trim());
-  if (k === 'w.d' || k === 'c.d') st[k[0]].on = true; // å skrive en distanse slår den på
+  if (k && /^[wc]\./.test(k)) st[k[0]].on = true; // å skrive i et felt slår den på
+  if (t.name === 'mode') swap(t.value);
   if (t.name === 'unit') st.unit = t.value;
   if (t.id.endsWith('-on')) st[t.id[0]].on = t.checked;
   changed();
@@ -389,6 +429,7 @@ function merge(d) { // tar bare imot felt med riktig type
   take(s, d);
   if (Array.isArray(d.v) && d.v.length) s.v = Array.from(d.v.slice(0, MAXN), x => typeof x === 'string' ? x : '');
   if (s.unit !== 'k') s.unit = 'p';
+  if (s.mode !== 't') s.mode = 'd';
   return s;
 }
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
