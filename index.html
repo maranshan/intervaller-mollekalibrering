@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Intervaller møllekalibrering</title>
+<meta name="description" content="Regn ut distansen etter intervaller på tredemølle, og kalibrer løpeklokka.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ikon/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="ikon/favicon-48.png">
+<meta name="apple-mobile-web-app-title" content="Intervaller">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#b8361f">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:"Barlow";font-weight:400;font-display:swap;src:url(font/barlow-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url(font/barlow-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url(font/barlow-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(font/barlow-condensed-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(font/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17110f);--ink:light-dark(#1d1412,#f7efec);--soft:light-dark(#6a5852,#bfaaa3);--line:light-dark(#e3d8d4,#3d2f2a);--field:light-dark(#f6f1ef,#251b18);--track:light-dark(#b8361f,#9c2c18);--deep:light-dark(#96270f,#7b1f0e);--btn:light-dark(#1d1412,#f7efec);--btnink:light-dark(#fff,#17110f);--err:light-dark(#8a1c6b,#ff9ddf)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,.total,main{padding-inline:max(16px,calc(50vw - 340px))}
+h1,h2,.big{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0}
+h2{font-size:26px;font-weight:600}
+p{margin:0}
+input,button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--track);color:#fff;padding-block:22px 14px}
+h1{font-size:clamp(25px,7.9vw,34px);white-space:nowrap;font-weight:700}
+#lane{display:flex;height:76px;margin-top:12px;border-block:3px solid #fff;background:repeating-linear-gradient(180deg,transparent 0 22px,#ffffff66 22px 24px)}
+#lane div{flex:0 0 auto;display:grid;place-items:center;overflow:hidden;border-right:3px solid #fff;font:600 22px/1.1 "Barlow Condensed",sans-serif;text-align:center}
+#lane div:first-child{border-left:3px solid #fff}
+#lane .run{background:var(--deep)}
+#lane .rest{border-right-width:1px;background:#ffffff40}
+.total{position:sticky;top:0;z-index:2;background:var(--track);color:#fff;padding-block:6px 12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:0 16px}
+.total p{font-weight:500}
+.big{font-size:clamp(56px,17vw,88px);font-weight:700;line-height:.95;white-space:nowrap}
+.big small{font-size:.45em;font-weight:600}
+</style>
+<header>
+  <h1>Intervaller møllekalibrering</h1>
+  <div id="lane" role="img" aria-label="Økta tegnet i målestokk etter distanse"></div>
+</header>
+<div class="total" aria-live="polite">
+  <p>Kalibrer Garmin til<br><span id="exact"></span></p>
+  <p class="big"><span id="km"></span> <small>km</small></p>
+</div>
+
+<style>
+main{padding-block:4px 40px}
+section{padding-block:18px;border-bottom:1px solid var(--line)}
+.head{display:flex;align-items:center;gap:10px;min-height:46px}
+.head h2{flex:1}
+.sw{appearance:none;flex:none;width:56px;height:32px;margin:6px 0;border-radius:16px;background:var(--line);border:2px solid var(--soft);position:relative;cursor:pointer}
+.sw::after{content:"";position:absolute;inset:3px auto 3px 3px;width:22px;border-radius:50%;background:var(--soft);transition:transform .15s}
+.sw:checked{background:var(--track);border-color:var(--track)}
+.sw:checked::after{background:#fff;transform:translateX(24px)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding-block:12px 14px}
+.on{display:flex;align-items:center;gap:8px}
+.on .sw{margin:0}
+.on .sw::before{content:"";position:absolute;inset:-9px -4px}
+.on input[type=text]{flex:1;width:0;max-width:120px}
+.on .sw:not(:checked)+input{opacity:.45}
+.row{display:flex;flex-wrap:wrap;gap:10px 8px;align-items:end;padding-top:8px}
+.f{display:grid;gap:4px;font-size:15px;color:var(--soft)}
+input[type=text]{width:62px;height:46px;padding:0 4px;font-size:18px;font-weight:600;text-align:center;color:var(--ink);border:1px solid var(--soft);border-radius:6px;background:var(--field)}
+input.w{width:88px}
+input::placeholder{color:var(--soft);font-weight:400}
+input[aria-invalid=true]{border:2px solid var(--err);color:var(--err)}
+.step{display:flex}
+.step button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;width:46px;height:46px;flex:none;border:1px solid var(--soft);background:var(--bg);font-size:22px;line-height:1;cursor:pointer;touch-action:manipulation}
+.step button:first-child{border-radius:6px 0 0 6px;border-right:0}
+.step button:last-child{border-radius:0 6px 6px 0;border-left:0}
+.step input[type=text]{width:68px;border-radius:0}
+.step input.follow{color:var(--soft);font-weight:400}
+.seg{display:flex;border:1px solid var(--soft);border-radius:6px;overflow:hidden}
+.seg label{position:relative;padding:9px 14px;cursor:pointer}
+.seg input{position:absolute;opacity:0;inset:0}
+.seg label:has(:checked){background:var(--btn);color:var(--btnink);font-weight:600}
+.seg label:has(:focus-visible){outline:3px solid var(--track);outline-offset:-4px}
+.times{font:600 30px/46px "Barlow Condensed",sans-serif}
+.hint{color:var(--soft);font-size:15px;max-width:60ch}
+ol{list-style:none;margin:8px 0 0;padding:0}
+li{display:grid;grid-template-columns:24px auto minmax(0,1fr);gap:12px;align-items:center;padding-block:7px;border-top:1px solid var(--line)}
+li b{font:600 24px/1 "Barlow Condensed",sans-serif}
+li .r{text-align:right;line-height:1.3;font-weight:600}
+li .r span{display:block;font-weight:400;font-size:14px;color:var(--soft)}
+#txt{overflow-wrap:anywhere;margin-block:8px 12px;padding:14px 16px;background:var(--field);border-radius:6px;font-size:17px;user-select:text;-webkit-user-select:text}
+#copy{height:46px;padding:0 16px;border:0;border-radius:6px;background:var(--btn);color:var(--btnink);font-weight:600;cursor:pointer}
+#copy:disabled{opacity:.4;cursor:default}
+main>.hint{padding-top:18px}
+</style>
+<main>
+  <section class="two">
+    <div class="f"><label for="w-d">Oppvarming, km</label><div class="on"><input class="sw" type="checkbox" role="switch" id="w-on" aria-label="Oppvarming av eller på"><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" id="w-d" data-k="w.d"></div></div>
+    <div class="f"><label for="c-d">Nedvarming, km</label><div class="on"><input class="sw" type="checkbox" role="switch" id="c-on" aria-label="Nedvarming av eller på"><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" id="c-d" data-k="c.d"></div></div>
+  </section>
+
+  <section>
+    <h2>Intervaller</h2>
+    <div class="row">
+      <div class="f"><label for="n">Antall drag</label><div class="step"><button type="button" data-step="n" data-by="-1" aria-label="Ett drag færre">−</button><input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" id="n" data-k="n"><button type="button" data-step="n" data-by="1" aria-label="Ett drag til">+</button></div></div>
+      <span class="times" aria-hidden="true">×</span>
+      <label class="f">Min<input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" id="m" data-k="m"></label>
+      <label class="f">Sek<input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" id="s" data-k="s"></label>
+    </div>
+    <div class="head" style="margin-top:14px"><span style="flex:1;font-weight:600">Fart per drag</span>
+      <div class="seg" role="radiogroup" aria-label="Enhet for fart">
+        <label><input type="radio" name="unit" id="u-k" value="k">km/t</label>
+        <label><input type="radio" name="unit" id="u-p" value="p">min/km</label>
+      </div>
+    </div>
+    <ol id="list"></ol>
+  </section>
+
+  <section>
+    <h2>Pause</h2>
+    <div class="row">
+      <label class="f">Min<input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" id="p-m" data-k="p.m"></label>
+      <label class="f">Sek<input type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" id="p-s" data-k="p.s"></label>
+      <label class="f"><span id="p-unit"></span><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" class="w" id="p-v" data-k="p.v" placeholder="Ingen"></label>
+    </div>
+    <p class="hint" style="padding-top:8px">La farten stå tom hvis du hopper av båndet.</p>
+  </section>
+
+  <section>
+    <h2>Tekst til Strava</h2>
+    <p id="txt"></p>
+    <button type="button" id="copy">Kopier tekst</button>
+  </section>
+  <p class="hint">Forutsetter at mølla viser riktig fart. Tallene du legger inn, huskes på denne enheten.</p>
+</main>
+
+<script id="calc">
+// Ren regnelogikk med eksakte brøker (BigInt): [teller, nevner]. Avrunding skjer bare ved visning.
+// En fart lagres slik den ble skrevet: "15,1" er km/t, "p3:58" er min/km. Da endrer ikke enhetsbytte summen.
+const gcd = (a, b) => b ? gcd(b, a % b) : a;
+const fr = (a, b = 1) => { a = BigInt(a); b = BigInt(b); const g = gcd(a, b); return [a / g, b / g]; };
+const add = (x, y) => fr(x[0] * y[1] + y[0] * x[1], x[1] * y[1]);
+const round = (x, k = 1) => { const d = x[1] * BigInt(k); return Number((2n * x[0] + d) / (2n * d)); }; // x/k, halve opp
+// Leser "12,5" eller "12.5" som heltall med gitt antall desimaler, uten flyttall. null = ugyldig.
+function toInt(str, dec, min, max) {
+  const m = /^(\d{1,4})(?:[.,](\d*))?$/.exec(String(str).trim());
+  if (!m) return null;
+  const f = m[2] || '';
+  if (/[1-9]/.test(f.slice(dec))) return null; // flere desimaler enn vi støtter
+  const v = Number(m[1]) * 10 ** dec + Number(f.slice(0, dec).padEnd(dec, '0') || 0);
+  return v >= min && v <= max ? v : null;
+}
+// Leser 3:45 som sekunder per km, fra 2:00 til 60:00. Uferdig tekst leses som den står: "4:" = 4:00 og "4:4" = 4:40.
+function paceSec(str) {
+  const m = /^(\d{1,2})(?:[:.,]([0-5]?)(\d?))?$/.exec(str.trim());
+  if (!m) return null;
+  const s = Number(m[1]) * 60 + Number(m[2] || 0) * 10 + Number(m[3] || 0);
+  return s >= 120 && s <= 3600 ? s : null;
+}
+// Setter inn kolon mens man skriver: 4 -> 4: -> 4:4 -> 4:45. Fire sifre blir 10:00, for gåtempo.
+function maskPace(str, deleting) {
+  let d = str.replace(/\D/g, '');
+  d = d.slice(0, /^[12]/.test(d) ? 4 : 3);
+  if (!d || deleting && d.length === 1 && !str.includes(':')) return ''; // kolonet ble slettet, ta sifferet også
+  const k = d.length > 3 ? 2 : 1;
+  return d.slice(0, k) + ':' + d.slice(k);
+}
+function speed(s) { // km/t som brøk
+  if (s[0] === 'p') { const p = paceSec(s.slice(1)); return p === null ? null : fr(3600, p); }
+  const c = toInt(s, 2, 0, 3000);
+  return c === null ? null : fr(c, 100);
+}
+const metres = s => toInt(s, 3, 0, 100000);   // 0–100 km, oppgitt i km
+function secs(m, s) {
+  const a = toInt(m === '' ? '0' : m, 0, 0, 300), b = toInt(s === '' ? '0' : s, 0, 0, 999); // 90 sek er lov
+  return a === null || b === null ? null : a * 60 + b;
+}
+const dist = (v, t) => v === null || t === null ? null : fr(v[0] * BigInt(t) * 10n, v[1] * 36n); // meter = km/t * s / 3,6
+
+const MAXN = 60;
+// Tom fart på et drag betyr «som draget før».
+function speedAt(v, i) { while (i > 0 && !v[i]) i--; return v[i]; }
+const easy = o => { if (!o.on) return fr(0); const m = metres(o.d); return m === null ? null : fr(m); };
+const sum = a => a.includes(null) ? null : a.reduce(add, fr(0));
+function compute(st) {
+  const n = toInt(st.n, 0, 1, MAXN), t = secs(st.m, st.s), w = easy(st.w), c = easy(st.c);
+  const reps = n === null ? [] : Array.from({ length: n }, (_, i) => dist(speed(speedAt(st.v, i)), t));
+  const rest = st.p.v ? dist(speed(st.p.v), secs(st.p.m, st.p.s)) : fr(0); // én pause, teller bare med fart
+  const runs = n === null ? null : sum(reps);
+  const p = n === null || rest === null ? null : fr(rest[0] * BigInt(n - 1), rest[1]);
+  const total = sum([w, runs, p, c]);
+  return { n, w, c, reps, rest, runs, total,
+    cent: total === null ? null : round(total, 10),   // hundredels km
+    m: total === null ? null : round(total) };        // hele meter
+}
+</script>
+
+<script>
+{
+const $ = id => document.getElementById(id), KEY = 'molledistanse-3';
+const base = () => ({ unit: 'k', w: { on: true, d: '2,00' }, c: { on: true, d: '1,00' }, n: '5', m: '4', s: '0', v: ['15,0'], p: { m: '1', s: '0', v: '' } });
+let st = base(), shown = -1;
+
+const cent = c => `${Math.floor(c / 100)},${String(c % 100).padStart(2, '0')}`;
+const num = x => Number(x[0]) / Number(x[1]);
+const fmtP = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const fmtV = c => c % 10 ? cent(c) : `${Math.floor(c / 100)},${c % 100 / 10}`;
+const toP = v => round(fr(3600n * v[1], v[0]));   // sekunder per km
+const toC = v => round(fr(v[0] * 100n, v[1]));    // hundredels km/t
+const inUnit = (v, u) => u === 'k' ? fmtV(toC(v)) : v[0] ? fmtP(toP(v)) : '–';
+function shownSpeed(s) { // teksten i feltet, i valgt enhet
+  if (!s) return '';
+  const v = speed(s), src = s[0] === 'p' ? 'p' : 'k', raw = src === 'p' ? s.slice(1) : s;
+  return v === null || src === 'k' && st.unit === 'k' ? raw : inUnit(v, st.unit);
+}
+
+const get = k => k.split('.').reduce((o, p) => o?.[p], st);
+const set = (k, v) => { const p = k.split('.'), l = p.pop(); p.reduce((o, q) => o[q], st)[l] = v; };
+const isRep = k => k.startsWith('v.'), isSpeed = k => isRep(k) || k === 'p.v';
+const text = k => isRep(k) ? shownSpeed(speedAt(st.v, Number(k.slice(2)))) : k === 'p.v' ? shownSpeed(st.p.v) : get(k);
+function valid(k) {
+  if (isRep(k)) return speed(speedAt(st.v, Number(k.slice(2))) || '') !== null;
+  if (k === 'p.v') return !st.p.v || speed(st.p.v) !== null;
+  const v = get(k), l = k.split('.').pop();
+  if (l === 'd' && !st[k[0]].on) return true;
+  return (l === 'd' ? metres(v) : l === 'n' ? toInt(v, 0, 1, MAXN) : toInt(v || '0', 0, 0, l === 'm' ? 300 : 999)) !== null;
+}
+
+function rows(n) {
+  if (n === shown) return;
+  shown = n;
+  $('list').innerHTML = Array.from({ length: n }, (_, i) => `<li><b>${i + 1}</b><div class="step"><button type="button" data-step="v.${i}" data-by="-1" aria-label="Drag ${i + 1}, lavere tall">−</button><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" id="v-${i}" data-k="v.${i}" aria-label="Fart drag ${i + 1}"><button type="button" data-step="v.${i}" data-by="1" aria-label="Drag ${i + 1}, høyere tall">+</button></div><div class="r" id="r-${i}"></div></li>`).join('');
+}
+function fill() { // skriver tilstanden inn i alle felt unntatt det man skriver i
+  document.querySelectorAll('[data-k]').forEach(e => { if (e !== document.activeElement) e.value = text(e.dataset.k); });
+}
+
+// Strava-tekst på én linje
+const span = s => s % 60 === 0 ? `${s / 60} min` : s < 60 ? `${s} s` : `${fmtP(s)} min`;
+function summary(r) {
+  if (!r.total || !r.runs[0]) return '';
+  const vs = r.reps.map((_, i) => speed(speedAt(st.v, i))); if (vs.some(v => !v[0])) return '';
+  const sp = vs.map(v => inUnit(v, st.unit)), end = st.unit === 'k' ? ' km/t' : '';
+  const ps = secs(st.p.m, st.p.s), pv = st.p.v ? speed(st.p.v) : fr(0);
+  const how = !pv[0] ? 'pause' : num(pv) < 7 ? 'gåpause' : 'joggepause';
+  const main = (r.n > 1 ? `${r.n} x ` : '') + span(secs(st.m, st.s))
+    + (new Set(sp).size === 1 ? ` @ ${sp[0]}${end}` : ` (${sp.join('-')}${end})`) + (r.n > 1 && ps ? `, ${span(ps)} ${how}` : '');
+  const e = [['w', 'oppvarming'], ['c', 'nedjogg']].filter(([k]) => r[k][0]).map(([k, t]) => `${(metres(st[k].d) / 1000).toLocaleString('nb-NO', { maximumFractionDigits: 3 })} km ${t}`);
+  return [main, e.join(', ')].filter(Boolean).join('. ');
+}
+
+function draw() {
+  const r = compute(st);
+  if (r.n !== null) rows(r.n);
+  fill();
+  $('u-' + st.unit).checked = true;
+  for (const k of ['w', 'c']) { $(k + '-on').checked = st[k].on; }
+  $('p-unit').textContent = st.unit === 'k' ? 'Fart, km/t' : 'Tempo, min/km';
+  r.reps.forEach((u, i) => {
+    const v = speed(speedAt(st.v, i) || '');
+    $('r-' + i).innerHTML = u === null ? '–' : `${round(u).toLocaleString('nb-NO')} m<span>${v[0] ? st.unit === 'k' ? inUnit(v, 'p') + ' /km' : inUnit(v, 'k') + ' km/t' : ''}</span>`;
+    $('v-' + i).classList.toggle('follow', i > 0 && !st.v[i]);
+  });
+  document.querySelectorAll('[data-k]').forEach(e => {
+    e.setAttribute('aria-invalid', !valid(e.dataset.k));
+    if (isSpeed(e.dataset.k)) e.inputMode = st.unit === 'p' ? 'numeric' : 'decimal';
+  });
+
+  $('km').textContent = r.cent === null ? '–' : cent(r.cent);
+  $('exact').textContent = r.total === null ? 'Sjekk markert felt' : `${r.m.toLocaleString('nb-NO')} meter`;
+  const s = summary(r);
+  $('txt').textContent = s || 'Teksten kommer når feltene over er riktig utfylt.';
+  $('copy').disabled = !s;
+
+  const parts = [];
+  if (r.total && r.total[0]) {
+    if (r.w[0]) parts.push(['', r.w, 'Opp']);
+    r.reps.forEach((u, i) => { if (u[0]) parts.push(['run', u, i + 1]); if (r.rest[0] && i < r.n - 1) parts.push(['rest', r.rest, '']); });
+    if (r.c[0]) parts.push(['', r.c, 'Ned']);
+  }
+  const wide = $('lane').clientWidth, thin = parts.length > 24 ? ';border-right-width:1px' : '';
+  $('lane').innerHTML = parts.map(([c, u, t]) => { const f = num(u) / num(r.total); return `<div class="${c}" style="width:${f * 100}%${thin}">${f * wide > (typeof t === 'number' ? 22 : 40) ? t : ''}</div>`; }).join('');
+}
+function changed() { draw(); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }
+
+function step(k, by) {
+  if (k === 'n') st.n = String(Math.min(MAXN, Math.max(1, (toInt(st.n, 0, 0, 9999) ?? 5) + by)));
+  else {
+    const i = Number(k.slice(2)), v = speed(speedAt(st.v, i) || ''); if (v === null) return;
+    if (st.unit === 'k') st.v[i] = fmtV(Math.min(3000, Math.max(0, toC(v) + by * 10)));
+    else if (v[0]) st.v[i] = 'p' + fmtP(Math.min(3600, Math.max(120, toP(v) + by * 5)));
+  }
+  changed(); $(k.replace('.', '-')).value = text(k);
+}
+let hold, held = false;
+const release = () => { clearTimeout(hold); clearInterval(hold); };
+document.addEventListener('pointerdown', e => { // hold inne pluss eller minus for å gå fort
+  held = false; release();
+  const b = e.target.closest?.('[data-step]'); if (!b) return;
+  hold = setTimeout(() => { held = true; hold = setInterval(() => b.isConnected ? step(b.dataset.step, Number(b.dataset.by)) : release(), 90); }, 450);
+});
+for (const x of ['pointerup', 'pointercancel', 'scroll']) addEventListener(x, release, true);
+document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-step]')) e.preventDefault(); });
+
+document.addEventListener('input', e => {
+  const t = e.target, k = t.dataset.k;
+  if (k && isSpeed(k) && st.unit === 'p') {
+    const end = t.selectionStart === t.value.length, before = t.value.slice(0, t.selectionStart).replace(/\D/g, '').length;
+    const v = maskPace(t.value, /^delete/.test(e.inputType || ''));
+    if (v !== t.value) {
+      t.value = v;
+      let c = end ? v.length : 0; // markøren blir stående etter samme siffer
+      if (!end) for (let left = before; left && c < v.length; c++) if (v[c] !== ':') left--;
+      t.setSelectionRange(c, c);
+    }
+  }
+  if (k) set(k, isSpeed(k) && st.unit === 'p' && t.value.trim() ? 'p' + t.value : t.value.trim());
+  if (k === 'w.d' || k === 'c.d') st[k[0]].on = true; // å skrive en distanse slår den på
+  if (t.name === 'unit') st.unit = t.value;
+  if (t.id.endsWith('-on')) st[t.id[0]].on = t.checked;
+  changed();
+});
+document.addEventListener('focusin', e => { if (e.target.dataset.k) e.target.select(); });
+document.addEventListener('focusout', e => { const k = e.target.dataset?.k; if (k) e.target.value = text(k) ?? ''; });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.k) e.target.blur(); });
+
+let note;
+async function copy() {
+  let ok = true;
+  try { await navigator.clipboard.writeText($('txt').textContent); }
+  catch { ok = false; getSelection().selectAllChildren($('txt')); }
+  $('copy').textContent = ok ? 'Kopiert' : 'Teksten er markert, kopier den selv';
+  clearTimeout(note); note = setTimeout(() => { $('copy').textContent = 'Kopier tekst'; }, 2500);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'copy') copy();
+  else if (b.dataset.step) { if (!held) step(b.dataset.step, Number(b.dataset.by)); held = false; }
+});
+
+function old(d) { // gjør om tall lagret av tidligere utgaver
+  const b = Array.isArray(d.b) ? d.b[0] : null, i = b || d.i;
+  if (!i) return d;
+  const v = b ? (b.same ? [b.v] : (b.r || []).map(o => o.v)) : d.v.slice(0, toInt(d.n, 0, 1, MAXN) ?? 5), p = b ? b.p : d.p;
+  const far = o => { // opp- og nedvarming oppgitt som tid og fart blir til km
+    if (o?.mode !== 't') return o;
+    const u = dist(speed(o.v), secs(o.m, o.s)); if (u === null) return { on: o.on };
+    const m = String(round(u)).padStart(4, '0'); return { on: o.on, d: `${m.slice(0, -3)},${m.slice(-3)}` };
+  };
+  const rep = b && !b.same && b.r?.[0] || i;
+  return { unit: d.unit, w: far(d.w), c: far(d.c), n: b ? b.n : d.n, m: rep.m, s: rep.s, v: v.map((x, j) => j && x === v[j - 1] ? '' : x), p: { m: p?.m, s: p?.s, v: d.p?.on ? d.p.v : '' } };
+}
+function merge(d) { // tar bare imot felt med riktig type
+  const s = base(); if (!d || typeof d !== 'object') return s;
+  try { d = old(d); } catch { return s; }
+  const take = (o, x) => { for (const k in o) if (k !== 'v' || !Array.isArray(o[k])) if (x && typeof x[k] === typeof o[k]) { if (typeof o[k] === 'object') take(o[k], x[k]); else o[k] = x[k]; } };
+  take(s, d);
+  if (Array.isArray(d.v) && d.v.length) s.v = Array.from(d.v.slice(0, MAXN), x => typeof x === 'string' ? x : '');
+  if (s.unit !== 'p') s.unit = 'k';
+  return s;
+}
+const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+function start(d) { st = merge(d); draw(); }
+start(load(KEY) || load('molledistanse-2') || load('molledistanse-1'));
+const laneSize = new ResizeObserver(() => draw());
+laneSize.observe($('lane'));
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // gjør at appen virker uten nett
+}
+</script>
+</body>
+</html>
