@@ -116,8 +116,8 @@ main>.hint{padding-top:18px}
     </div>
     <div class="head" style="margin-top:14px"><span style="flex:1;font-weight:600">Fart per drag</span>
       <div class="seg" role="radiogroup" aria-label="Enhet for fart">
-        <label><input type="radio" name="unit" id="u-k" value="k">km/t</label>
         <label><input type="radio" name="unit" id="u-p" value="p">min/km</label>
+        <label><input type="radio" name="unit" id="u-k" value="k">km/t</label>
       </div>
     </div>
     <ol id="list"></ol>
@@ -205,7 +205,7 @@ function compute(st) {
 <script>
 {
 const $ = id => document.getElementById(id), KEY = 'molledistanse-3';
-const base = () => ({ unit: 'k', w: { on: true, d: '2,00' }, c: { on: true, d: '1,00' }, n: '5', m: '4', s: '0', v: ['15,0'], p: { m: '1', s: '0', v: '' } });
+const base = () => ({ unit: 'p', w: { on: true, d: '2,00' }, c: { on: true, d: '1,00' }, n: '5', m: '4', s: '0', v: ['p4:00'], p: { m: '1', s: '0', v: '' } });
 let st = base(), shown = -1;
 
 const cent = c => `${Math.floor(c / 100)},${String(c % 100).padStart(2, '0')}`;
@@ -363,7 +363,7 @@ function merge(d) { // tar bare imot felt med riktig type
   const take = (o, x) => { for (const k in o) if (k !== 'v' || !Array.isArray(o[k])) if (x && typeof x[k] === typeof o[k]) { if (typeof o[k] === 'object') take(o[k], x[k]); else o[k] = x[k]; } };
   take(s, d);
   if (Array.isArray(d.v) && d.v.length) s.v = Array.from(d.v.slice(0, MAXN), x => typeof x === 'string' ? x : '');
-  if (s.unit !== 'p') s.unit = 'k';
+  if (s.unit !== 'k') s.unit = 'p';
   return s;
 }
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
